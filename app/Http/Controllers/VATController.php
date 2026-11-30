@@ -167,13 +167,15 @@ class VATController extends Controller
                 ->filter(fn($p) => $p->entry_date >= $period['to'] && $p->entry_date <= $penaltyWindowEnd)
                 ->sum('penalty_total');
 
-            $penaltyPaid = (float) ($vatReturn->penalty_amount_paid ?? 0);
+            $penaltyPaid  = (float) ($vatReturn->penalty_amount_paid ?? 0);
+            // penalty_total (column) = all penalties for this quarter; fallback to penalty_amount_paid
+            // so paid returns stay correct before penalty_total is seeded.
+            $penaltyTotal = max((float) ($vatReturn->penalty_total ?? 0), $penaltyPaid);
             // For filed returns: balance uses the filed amount (box13_net_payable) so the balance
             // tracks exactly what was owed to FTA minus what was paid, regardless of GL adjustments.
             // For unfiled periods: use live GL computation as the estimate.
-            // penalty_amount_paid is added to total due so penalties don't create a false surplus.
-            $filedAmount = $vatReturn ? (float) $vatReturn->box13_net_payable : null;
-            $balance     = ($filedAmount ?? $netDue) + $penaltyPaid - $amountPaid;
+            $filedAmount  = $vatReturn ? (float) $vatReturn->box13_net_payable : null;
+            $balance      = ($filedAmount ?? $netDue) + $penaltyTotal - $amountPaid;
 
             // netDisplay: what to show in the Net Due column.
             // For filed returns show box13 (what was actually submitted to FTA).
@@ -182,7 +184,7 @@ class VATController extends Controller
 
             return array_merge($period, compact(
                 'sales', 'outputVAT', 'purchases', 'inputVAT', 'netDue', 'netDisplay',
-                'vatReturn', 'amountPaid', 'balance', 'periodPenalties', 'penaltyPaid', 'filedAmount'
+                'vatReturn', 'amountPaid', 'balance', 'periodPenalties', 'penaltyPaid', 'penaltyTotal', 'filedAmount'
             ));
         });
 
@@ -192,9 +194,11 @@ class VATController extends Controller
         $runningCarry = 0.0;
         $historyChronological = $history->reverse()->map(function ($q) use (&$runningCarry) {
             // Carry-forward uses the filed amount (box13) for filed returns, GL estimate otherwise.
-            // penalty_amount_paid is added so penalties paid alongside VAT don't create a false surplus.
-            $netPayable  = (float) ($q['filedAmount'] ?? $q['netDue'])
-                         + (float) ($q['vatReturn']->penalty_amount_paid ?? 0);
+            // penalty_total (column) = all penalties for this quarter; fallback to penalty_amount_paid
+            // so paid returns stay correct before penalty_total is seeded.
+            $penaltyForCarry = max((float) ($q['vatReturn']->penalty_total ?? 0),
+                                   (float) ($q['vatReturn']->penalty_amount_paid ?? 0));
+            $netPayable  = (float) ($q['filedAmount'] ?? $q['netDue']) + $penaltyForCarry;
             $surplusUsed = (float) ($q['vatReturn']->surplus_used ?? 0);
             $amtPaid     = (float) ($q['vatReturn']->amount_paid ?? 0);
             $bankPaid    = $amtPaid - $surplusUsed; // cash outflow only
@@ -788,8 +792,9 @@ class VATController extends Controller
 
         $carry = 0.0;
         foreach ($query->get() as $vr) {
-            $netPayable  = (float) ($vr->box13_net_payable ?? 0)
-                         + (float) ($vr->penalty_amount_paid ?? 0);
+            $penaltyForBalance = max((float) ($vr->penalty_total ?? 0),
+                                     (float) ($vr->penalty_amount_paid ?? 0));
+            $netPayable  = (float) ($vr->box13_net_payable ?? 0) + $penaltyForBalance;
             $amtPaid     = (float) ($vr->amount_paid ?? 0);
             $surplusUsed = (float) ($vr->surplus_used ?? 0);
             $bankPaid    = $amtPaid - $surplusUsed;

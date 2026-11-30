@@ -167,7 +167,9 @@
                 <th class="px-4 py-2 text-right">Output VAT</th>
                 <th class="px-4 py-2 text-right">Purchases</th>
                 <th class="px-4 py-2 text-right">Input VAT</th>
-                <th class="px-4 py-2 text-right">Net Due</th>
+                <th class="px-4 py-2 text-right">Net VAT</th>
+                <th class="px-4 py-2 text-right">Penalties</th>
+                <th class="px-4 py-2 text-right">Total Due</th>
                 <th class="px-4 py-2 text-right">Paid</th>
                 <th class="px-4 py-2 text-right">Balance</th>
                 <th class="px-4 py-2 text-center">Return</th>
@@ -179,10 +181,12 @@
             @php
                 $hasActivity      = $q['sales'] > 0 || $q['purchases'] > 0 || $q['vatReturn'];
                 $netDue           = $q['netDue']; // always GL: outputVAT - inputVAT
-                $balance          = $q['balance']; // box13_net_payable - amount_paid for filed returns
+                $balance          = $q['balance']; // (box13 + penalty_total) - amount_paid
                 $r                = $q['vatReturn'];
-                $periodPenalties  = $q['periodPenalties'] ?? 0;
+                $penaltyTotal     = (float) ($q['penaltyTotal'] ?? ($r->penalty_total ?? 0));
                 $penaltyPaid      = $q['penaltyPaid'] ?? 0;
+                $penaltyOwed      = max(0, $penaltyTotal - $penaltyPaid);
+                $totalDue         = $q['netDisplay'] + $penaltyTotal;
 
                 if (!$hasActivity) {
                     $rowClass = 'bg-gray-50 text-gray-400';
@@ -218,10 +222,32 @@
                 <td class="px-4 py-2 text-right text-xs font-medium text-orange-600">
                     {{ $q['inputVAT'] > 0 ? number_format($q['inputVAT'], 2) : '-' }}
                 </td>
-                <td class="px-4 py-2 text-right font-semibold text-xs {{ $netDue > 0 ? 'text-red-600' : ($netDue < 0 ? 'text-green-600' : 'text-gray-400') }}">
-                    @if(abs($netDue) < 0.01) -
-                    @elseif($netDue < 0) ({{ number_format(abs($netDue), 2) }})
-                    @else {{ number_format($netDue, 2) }}
+                {{-- Net VAT (output - input, GL-computed) --}}
+                <td class="px-4 py-2 text-right font-semibold text-xs {{ $q['netDisplay'] > 0 ? 'text-red-600' : ($q['netDisplay'] < 0 ? 'text-green-600' : 'text-gray-400') }}">
+                    @if(abs($q['netDisplay']) < 0.01) -
+                    @elseif($q['netDisplay'] < 0) ({{ number_format(abs($q['netDisplay']), 2) }})
+                    @else {{ number_format($q['netDisplay'], 2) }}
+                    @endif
+                </td>
+
+                {{-- Penalties column --}}
+                <td class="px-4 py-2 text-right text-xs {{ $penaltyTotal > 0 ? 'text-orange-600 font-medium' : 'text-gray-400' }}">
+                    @if($penaltyTotal > 0.01)
+                        {{ number_format($penaltyTotal, 2) }}
+                        @if($penaltyPaid > 0.01 && $penaltyPaid < $penaltyTotal)
+                            <br><span class="text-gray-400 text-[10px]">{{ number_format($penaltyPaid, 2) }} paid</span>
+                        @elseif($penaltyPaid >= $penaltyTotal - 0.01)
+                            <br><span class="text-green-600 text-[10px]">✓ paid</span>
+                        @endif
+                    @else
+                        -
+                    @endif
+                </td>
+
+                {{-- Total Due (VAT + Penalties) --}}
+                <td class="px-4 py-2 text-right font-bold text-xs {{ $totalDue > 0 ? 'text-red-700' : 'text-gray-400' }}">
+                    @if($totalDue > 0.01) {{ number_format($totalDue, 2) }}
+                    @else -
                     @endif
                 </td>
                 <td class="px-4 py-2 text-right text-xs text-green-700">
@@ -292,11 +318,12 @@
 
             @if($r && strtolower($r->status) !== 'paid' && ($r->box13_net_payable ?? 0) > 0)
             <tr id="pay-modal-{{ $r->id }}" class="hidden bg-green-50 border-b border-green-100">
-                <td colspan="11" class="px-6 py-4">
+                <td colspan="13" class="px-6 py-4">
                     @php
-                        $vatAed      = number_format($balance, 2, '.', ''); // balance = what's still owed on this return
-                        $penAed      = '0.00'; // user enters penalty amount; total outstanding shown in the banner above
-                        $totalAed    = $vatAed;
+                        $vatBalance  = max(0, (float)$r->box13_net_payable - (float)($r->amount_paid ?? 0));
+                        $vatAed      = number_format($vatBalance, 2, '.', '');
+                        $penAed      = number_format($penaltyOwed, 2, '.', '');
+                        $totalAed    = number_format($vatBalance + $penaltyOwed, 2, '.', '');
                     @endphp
                     <form method="POST" action="/vat/{{ $r->id }}/pay" class="flex flex-wrap items-end gap-4">
                         @csrf
@@ -308,18 +335,18 @@
                                 class="border border-gray-100 bg-gray-50 rounded px-3 py-1.5 text-sm w-32 text-gray-500 cursor-default">
                         </div>
 
-                        {{-- Penalties field --}}
+                        {{-- Penalties field (pre-filled from penalty_total) --}}
                         <div>
                             <label class="text-xs text-gray-500 block mb-1">
                                 Penalties (AED)
-                                @if(($totalPendingPenalties ?? 0) > 0)
-                                <span class="text-orange-500 font-medium">- {{ number_format($totalPendingPenalties, 2) }} outstanding</span>
+                                @if($penaltyOwed > 0.01)
+                                <span class="text-orange-500 font-medium">— {{ number_format($penaltyOwed, 2) }} outstanding</span>
                                 @endif
                             </label>
                             <input type="number" name="penalty_amount" step="0.01"
                                 id="pay-penalty-{{ $r->id }}"
                                 value="{{ $penAed }}"
-                                oninput="vatRecalcTotal('{{ $r->id }}', {{ $balance }})"
+                                oninput="vatRecalcTotal('{{ $r->id }}', {{ $vatBalance }})"
                                 class="border border-gray-200 rounded px-3 py-1.5 text-sm w-32"
                                 placeholder="0.00">
                         </div>
@@ -394,7 +421,7 @@
 
             @empty
             <tr>
-                <td colspan="11" class="px-4 py-8 text-center text-gray-400">
+                <td colspan="13" class="px-4 py-8 text-center text-gray-400">
                     No historical quarters found. Set your VAT registration date in Company Settings.
                 </td>
             </tr>
