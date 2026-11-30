@@ -52,7 +52,7 @@ class ReportController extends Controller
                 END, a.code
         ", [$companyId, $dateTo, $companyId]);
 
-        // P&L accounts - within date range, including closing entries so they zero out properly
+        // P&L accounts - cumulative up to dateTo (prior years never closed to Retained Earnings)
         $plRows = DB::select("
             SELECT
                 a.code, a.name, a.account_type,
@@ -66,7 +66,6 @@ class ReportController extends Controller
                 WHERE je.company_id = ?
                   AND je.status = 'POSTED'
                   AND je.is_deleted = false
-                  AND je.entry_date >= ?
                   AND je.entry_date <= ?
             ) jl ON jl.account_id = a.id
             WHERE a.company_id = ?
@@ -78,7 +77,7 @@ class ReportController extends Controller
                 CASE a.account_type
                     WHEN 'REVENUE' THEN 1 WHEN 'EXPENSE' THEN 2 ELSE 3
                 END, a.code
-        ", [$companyId, $dateFrom, $dateTo, $companyId]);
+        ", [$companyId, $dateTo, $companyId]);
 
         $rows        = array_merge($bsRows, $plRows);
         $totalDebit  = array_sum(array_column($rows, 'total_debit'));
