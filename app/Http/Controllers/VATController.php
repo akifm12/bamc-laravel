@@ -788,7 +788,8 @@ class VATController extends Controller
 
         $carry = 0.0;
         foreach ($query->get() as $vr) {
-            $netPayable  = (float) ($vr->box13_net_payable ?? 0);
+            $netPayable  = (float) ($vr->box13_net_payable ?? 0)
+                         + (float) ($vr->penalty_amount_paid ?? 0);
             $amtPaid     = (float) ($vr->amount_paid ?? 0);
             $surplusUsed = (float) ($vr->surplus_used ?? 0);
             $bankPaid    = $amtPaid - $surplusUsed;
