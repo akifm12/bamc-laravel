@@ -248,6 +248,17 @@ class VATController extends Controller
             return redirect('/vat')->with('info', 'This return is already marked as paid.');
         }
 
+        // Guard against double-submit: check for a payment JE created in the last 10 seconds
+        $recentDuplicate = DB::table('journal_entries')
+            ->where('company_id', $companyId)
+            ->where('description', 'VAT Payment to FTA - ' . $vatReturn->return_number)
+            ->where('is_deleted', false)
+            ->where('created_at', '>=', now()->subSeconds(10))
+            ->exists();
+        if ($recentDuplicate) {
+            return redirect('/vat')->with('info', 'Payment already processed. Duplicate submission ignored.');
+        }
+
         $source      = $request->payment_source;
         $payDate     = $request->payment_date;
         // Remaining VAT balance = what was filed minus what has already been paid.
