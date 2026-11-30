@@ -345,18 +345,18 @@ class VATController extends Controller
 
             // Resolve credit account (bank used for payment)
             if ($source === 'owner_card') {
-                // Owner's card → Shareholders Current Account
+                // Owner's card → Shareholders Current Account (must belong to this company)
                 $creditAcctId   = (int) DB::table('accounts')->where('company_id', $companyId)->where('code', '2956')->value('id')
-                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value')
-                                  ?: 647;
+                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value');
+                if (!$creditAcctId) abort(422, 'No owner card / shareholders account configured for this company.');
                 $creditAcctName = DB::table('accounts')->where('id', $creditAcctId)->value('name') ?? 'Shareholders Current Account';
                 $jeType         = 'GENERAL';
             } else {
                 // Bank transfer → use selected bank account from form, fall back to system setting
                 $selectedBankId = (int) ($request->bank_account_id ?? 0);
                 $creditAcctId   = $selectedBankId
-                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value')
-                                  ?: 647;
+                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value');
+                if (!$creditAcctId) abort(422, 'No bank account selected and no default configured for this company.');
                 $creditAcctName = DB::table('accounts')->where('id', $creditAcctId)->value('name') ?? 'Bank Account';
                 $jeType         = 'BANK_PAYMENT';
             }
