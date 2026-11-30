@@ -653,7 +653,7 @@ class VATController extends Controller
                     'currency_code' => 'AED',
                     'exchange_rate' => 1.0,
                     'is_deleted'    => false,
-                    'created_by_id' => auth()->id(),
+                    'created_by_id' => auth()->user()->id,
                     'created_at'    => now(),
                     'updated_at'    => now(),
                 ]);
