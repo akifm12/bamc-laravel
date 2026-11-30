@@ -206,13 +206,20 @@ class VATController extends Controller
         // are excluded so pending liabilities don't prematurely wipe out the credit).
         $surplusBalance = $this->computeSurplusBalance($companyId);
 
+        $bankAccounts = DB::table('accounts')
+            ->where('company_id', $companyId)
+            ->where('is_bank', true)
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name']);
+
         return view('vat.index', compact(
             'returns', 'company',
             'currentPeriod', 'prevPeriod',
             'currentVAT', 'currentReturn',
             'daysUntilDue', 'history',
             'totalPendingPenalties', 'pendingPenaltyBills',
-            'surplusBalance'
+            'surplusBalance', 'bankAccounts'
         ));
     }
 
@@ -226,6 +233,7 @@ class VATController extends Controller
             'bank_amount'     => 'nullable|numeric|min:0',
             'surplus_amount'  => 'nullable|numeric|min:0',
             'penalty_amount'  => 'nullable|numeric|min:0',
+            'bank_account_id' => 'nullable|integer',
         ]);
 
         $vatReturn = DB::table('vat_returns')->where('id', $id)->where('company_id', $companyId)->first();
@@ -318,15 +326,27 @@ class VATController extends Controller
                     ->where('company_id', $companyId)->where('code', '5300')->value('id');
             }
 
+            // Resolve credit account (bank used for payment)
             if ($source === 'owner_card') {
-                $creditAcctId   = $penaltyClearingAcctId ?: 1733;
-                $creditAcctName = 'Shareholders Current Account';
+                // Owner's card → Shareholders Current Account
+                $creditAcctId   = (int) DB::table('accounts')->where('company_id', $companyId)->where('code', '2956')->value('id')
+                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value')
+                                  ?: 647;
+                $creditAcctName = DB::table('accounts')->where('id', $creditAcctId)->value('name') ?? 'Shareholders Current Account';
                 $jeType         = 'GENERAL';
             } else {
-                $creditAcctId   = (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value') ?: 647;
+                // Bank transfer → use selected bank account from form, fall back to system setting
+                $selectedBankId = (int) ($request->bank_account_id ?? 0);
+                $creditAcctId   = $selectedBankId
+                                  ?: (int) DB::table('system_settings')->where('company_id', $companyId)->where('key', 'vat_bank_account_id')->value('value')
+                                  ?: 647;
                 $creditAcctName = DB::table('accounts')->where('id', $creditAcctId)->value('name') ?? 'Bank Account';
                 $jeType         = 'BANK_PAYMENT';
             }
+
+            // Debit account: FTA AP (2108) if it exists, otherwise fall back to VAT Tax (2301)
+            $ftaApId    = (int) DB::table('accounts')->where('company_id', $companyId)->where('code', '2108')->value('id');
+            $debitAcctId = $ftaApId ?: $vatAcctId;
 
             $payJeId = DB::table('journal_entries')->insertGetId([
                 'company_id'    => $companyId,
@@ -345,48 +365,28 @@ class VATController extends Controller
                 'updated_at'    => now(),
             ]);
 
-            $lines = [];
-            $lineNo = 1;
-
-            // VAT Tax debit line (clears 2301 liability)
-            $vatLineAmt = min($netPayable, $bankAmount);
-            if ($vatLineAmt > 0) {
-                $lines[] = [
+            // Single debit to FTA AP (clears both VAT settlement and penalty liabilities)
+            // Credit to the selected bank account
+            DB::table('journal_lines')->insert([
+                [
                     'journal_entry_id' => $payJeId,
                     'company_id'       => $companyId,
-                    'account_id'       => $vatAcctId,
-                    'line_number'      => $lineNo++,
+                    'account_id'       => $debitAcctId,
+                    'line_number'      => 1,
                     'description'      => 'VAT payment to FTA - ' . $vatReturn->return_number,
-                    'debit_amount'     => $vatLineAmt,
+                    'debit_amount'     => $bankAmount,
                     'credit_amount'    => 0,
-                ];
-            }
-
-            // Penalty debit line (clears SCA liability created by penalty JEs)
-            if ($penaltyAmt > 0 && $penaltyClearingAcctId) {
-                $lines[] = [
+                ],
+                [
                     'journal_entry_id' => $payJeId,
                     'company_id'       => $companyId,
-                    'account_id'       => $penaltyClearingAcctId,
-                    'line_number'      => $lineNo++,
-                    'description'      => 'FTA penalties - ' . $vatReturn->return_number,
-                    'debit_amount'     => $penaltyAmt,
-                    'credit_amount'    => 0,
-                ];
-            }
-
-            // Credit line (bank / SCA) for total outflow
-            $lines[] = [
-                'journal_entry_id' => $payJeId,
-                'company_id'       => $companyId,
-                'account_id'       => $creditAcctId,
-                'line_number'      => $lineNo++,
-                'description'      => $creditAcctName,
-                'debit_amount'     => 0,
-                'credit_amount'    => $bankAmount,
-            ];
-
-            DB::table('journal_lines')->insert($lines);
+                    'account_id'       => $creditAcctId,
+                    'line_number'      => 2,
+                    'description'      => $creditAcctName,
+                    'debit_amount'     => 0,
+                    'credit_amount'    => $bankAmount,
+                ],
+            ]);
         }
 
         // Build payment note
@@ -612,16 +612,90 @@ class VATController extends Controller
     public function submit($id)
     {
         $companyId = session('company_id');
+        $vatReturn = DB::table('vat_returns')->where('id', $id)->where('company_id', $companyId)->first();
+        if (!$vatReturn) abort(404);
+
+        if ($vatReturn->status !== 'DRAFT') {
+            return redirect("/vat/{$id}")->with('info', 'Return is already filed.');
+        }
+
+        $netPayable     = (float) $vatReturn->box13_net_payable;
+        $submissionDate = now()->toDateString();
+        $jeId           = null;
+        $jeNumber       = null;
+
+        if ($netPayable > 0) {
+            $ftaApId  = (int) DB::table('accounts')->where('company_id', $companyId)->where('code', '2108')->value('id');
+            $vatTaxId = (int) DB::table('accounts')->where('company_id', $companyId)->where('code', '2301')->value('id');
+
+            if ($ftaApId && $vatTaxId) {
+                $period = DB::table('accounting_periods')
+                    ->where('company_id', $companyId)
+                    ->whereDate('start_date', '<=', $vatReturn->period_to)
+                    ->whereDate('end_date',   '>=', $vatReturn->period_to)
+                    ->first();
+
+                $year     = date('Y', strtotime($vatReturn->period_to));
+                $count    = DB::table('journal_entries')->where('company_id', $companyId)->whereYear('entry_date', $year)->count() + 1;
+                $jeNumber = 'JE-' . $year . '-' . str_pad($count, 5, '0', STR_PAD_LEFT);
+
+                $jeId = DB::table('journal_entries')->insertGetId([
+                    'company_id'    => $companyId,
+                    'entry_number'  => $jeNumber,
+                    'entry_date'    => $vatReturn->period_to,
+                    'period_id'     => $period?->id,
+                    'reference'     => $vatReturn->return_number,
+                    'description'   => 'VAT Settlement - ' . $vatReturn->return_number,
+                    'journal_type'  => 'GENERAL',
+                    'status'        => 'POSTED',
+                    'total_debit'   => $netPayable,
+                    'total_credit'  => $netPayable,
+                    'currency_code' => 'AED',
+                    'exchange_rate' => 1.0,
+                    'is_deleted'    => false,
+                    'created_by_id' => auth()->id(),
+                    'created_at'    => now(),
+                    'updated_at'    => now(),
+                ]);
+
+                DB::table('journal_lines')->insert([
+                    [
+                        'journal_entry_id' => $jeId,
+                        'company_id'       => $companyId,
+                        'account_id'       => $vatTaxId,
+                        'line_number'      => 1,
+                        'description'      => 'VAT Settlement - ' . $vatReturn->return_number,
+                        'debit_amount'     => $netPayable,
+                        'credit_amount'    => 0,
+                    ],
+                    [
+                        'journal_entry_id' => $jeId,
+                        'company_id'       => $companyId,
+                        'account_id'       => $ftaApId,
+                        'line_number'      => 2,
+                        'description'      => 'VAT Settlement - ' . $vatReturn->return_number,
+                        'debit_amount'     => 0,
+                        'credit_amount'    => $netPayable,
+                    ],
+                ]);
+            }
+        }
+
         DB::table('vat_returns')
             ->where('id', $id)
             ->where('company_id', $companyId)
             ->update([
-                'status'          => 'SUBMITTED',
-                'submission_date' => now()->toDateString(),
-                'updated_at'      => now(),
+                'status'           => 'SUBMITTED',
+                'submission_date'  => $submissionDate,
+                'journal_entry_id' => $jeId,
+                'updated_at'       => now(),
             ]);
 
-        return redirect("/vat/{$id}")->with('success', 'VAT Return marked as submitted.');
+        $msg = $jeId
+            ? "VAT Return filed. Settlement JE ({$jeNumber}) created: Dr VAT Tax → Cr FTA AP."
+            : "VAT Return marked as submitted.";
+
+        return redirect('/vat')->with('success', $msg);
     }
 
     private function calculateVATBoxes(int $companyId, string $dateFrom, string $dateTo): array

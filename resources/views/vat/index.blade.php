@@ -331,6 +331,16 @@
                                 class="border border-gray-100 bg-gray-50 rounded px-3 py-1.5 text-sm w-36 text-gray-700 font-semibold cursor-default">
                         </div>
 
+                        {{-- Bank account selector --}}
+                        <div id="pay-bank-acct-{{ $r->id }}">
+                            <label class="text-xs text-gray-500 block mb-1">Bank Account</label>
+                            <select name="bank_account_id" class="border border-gray-200 rounded px-3 py-1.5 text-sm bg-white">
+                                @foreach($bankAccounts as $ba)
+                                    <option value="{{ $ba->id }}">{{ $ba->name }} ({{ $ba->code }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         {{-- Payment source --}}
                         <div>
                             <label class="text-xs text-gray-500 block mb-1">Payment Source</label>
@@ -411,11 +421,18 @@ function vatRecalcTotal(id, vatNet) {
 function vatPaySource(id, source, net, penalty, availSurplus) {
     const bankWrap    = document.getElementById('pay-bank-' + id);
     const surplusWrap = document.getElementById('pay-surplus-' + id);
+    const bankAcctWrap = document.getElementById('pay-bank-acct-' + id);
     const bankAmt     = document.getElementById('pay-bank-amt-' + id);
     const surplusAmt  = document.getElementById('pay-surplus-amt-' + id);
     const bankLbl     = document.getElementById('pay-bank-lbl-' + id);
     const total       = net + (parseFloat(penalty) || 0);
     const avail       = parseFloat(availSurplus) || 0;
+
+    // Show bank account selector only when a bank is involved
+    if (bankAcctWrap) {
+        const needsBank = (source !== 'vat_surplus');
+        bankAcctWrap.classList.toggle('hidden', !needsBank);
+    }
 
     if (source === 'vat_surplus') {
         // Cap surplus at what is actually available; if less than total, force split
