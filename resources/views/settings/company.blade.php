@@ -100,6 +100,13 @@
                 <input type="text" name="phone" value="{{ old('phone', $company->phone) }}"
                     class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
             </div>
+            <div class="col-span-2">
+                <label class="text-xs text-gray-500 block mb-1">Invoice CC Email <span class="text-gray-400">— copied on every invoice email sent to customers. Separate multiple addresses with commas.</span></label>
+                <input type="text" name="invoice_cc_email"
+                    value="{{ old('invoice_cc_email', $company->invoice_cc_email) }}"
+                    placeholder="e.g. accounts@company.com, manager@company.com"
+                    class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
+            </div>
             <div>
                 <label class="text-xs text-gray-500 block mb-1">Website</label>
                 <input type="text" name="website" value="{{ old('website', $company->website) }}"

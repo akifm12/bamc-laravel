@@ -55,6 +55,7 @@ class CompanySetupController extends Controller
             'phone'                   => $request->phone,
             'email'                   => $request->email,
             'website'                 => $request->website,
+            'invoice_cc_email'        => $request->invoice_cc_email ?: null,
             'default_vat_rate'        => $request->default_vat_rate ?? 5,
             'default_ar_account_id'          => $request->default_ar_account_id ?: null,
             'default_ap_account_id'          => $request->default_ap_account_id ?: null,

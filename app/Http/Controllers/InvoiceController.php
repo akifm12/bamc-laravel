@@ -564,7 +564,14 @@ class InvoiceController extends Controller
             while (true) {
                 try {
                     $attempt++;
-                    Mail::mailer('smtp')->to($customer->email)->send(new InvoiceApproved($invoice, $company, $tmpPath));
+                    $mailer = Mail::mailer('smtp')->to($customer->email);
+                    if (!empty($company->invoice_cc_email)) {
+                        $ccAddresses = array_filter(array_map('trim', explode(',', $company->invoice_cc_email)));
+                        if (!empty($ccAddresses)) {
+                            $mailer = $mailer->cc($ccAddresses);
+                        }
+                    }
+                    $mailer->send(new InvoiceApproved($invoice, $company, $tmpPath));
                     break;
                 } catch (\Symfony\Component\Mailer\Exception\TransportException $te) {
                     app()->make('mail.manager')->purge('smtp');
