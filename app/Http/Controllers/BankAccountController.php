@@ -25,6 +25,7 @@ class BankAccountController extends Controller
                     ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
                     ->where('journal_lines.account_id', $account->gl_account_id)
                     ->where('journal_entries.status', 'POSTED')
+                    ->where('journal_entries.is_deleted', false)
                     ->selectRaw('COALESCE(SUM(debit_amount), 0) - COALESCE(SUM(credit_amount), 0) as balance')
                     ->value('balance');
                 $account->current_balance = $balance ?? 0;
@@ -99,6 +100,7 @@ class BankAccountController extends Controller
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
             ->where('journal_lines.account_id', $account->gl_account_id)
             ->where('journal_entries.status', 'POSTED')
+            ->where('journal_entries.is_deleted', false)
             ->whereBetween('journal_entries.entry_date', [$dateFrom, $dateTo])
             ->select(
                 'journal_entries.entry_date as date',
