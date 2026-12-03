@@ -38,9 +38,9 @@ return new class extends Migration
             $inputId = $company->default_vat_input_id
                 ?: $this->firstAccountId($accounts, [
                     fn ($a) => $a->code === '1500' && $this->nameHas($a, 'VAT'),
-                    fn ($a) => $a->account_type === 'ASSET' && $this->nameHas($a, 'VAT Receivable'),
                     fn ($a) => $a->account_type === 'ASSET' && $this->nameHas($a, 'Input VAT'),
-                    fn ($a) => $a->account_type === 'ASSET' && $this->nameHas($a, 'VAT') && $this->nameHas($a, 'Receivable'),
+                    fn ($a) => $a->account_type === 'ASSET' && $this->nameHas($a, 'VAT Receivable') && !$this->nameHas($a, 'NET'),
+                    fn ($a) => $a->account_type === 'ASSET' && $this->nameHas($a, 'VAT') && $this->nameHas($a, 'Receivable') && !$this->nameHas($a, 'NET'),
                 ]);
 
             $ftaId = $this->firstAccountId($accounts, [
