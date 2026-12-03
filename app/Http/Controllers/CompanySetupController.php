@@ -61,6 +61,8 @@ class CompanySetupController extends Controller
             'default_ap_account_id'          => $request->default_ap_account_id ?: null,
             'default_vat_output_id'          => $request->default_vat_output_id ?: null,
             'default_vat_input_id'           => $request->default_vat_input_id ?: null,
+            'default_fta_payable_id'         => $request->default_fta_payable_id ?: null,
+            'default_vat_penalty_expense_id' => $request->default_vat_penalty_expense_id ?: null,
             'default_retained_earnings_id'   => $request->default_retained_earnings_id ?: null,
             'vat_quarter_start_month' => $request->vat_quarter_start_month ?? 1,
             'bank_name'               => $request->bank_name,
