@@ -9,7 +9,7 @@ class DataController extends Controller
 {
     public function index()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $journalCount  = DB::table('journal_entries')->where('company_id', $companyId)->count();
         $accountCount  = DB::table('accounts')->where('company_id', $companyId)->count();
@@ -20,7 +20,7 @@ class DataController extends Controller
 
     public function exportJournals(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $format    = $request->get('format', 'csv');
 
@@ -65,7 +65,7 @@ class DataController extends Controller
 
     public function exportAccounts(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $format    = $request->get('format', 'csv');
 
@@ -86,7 +86,7 @@ class DataController extends Controller
 
     public function exportCustomers(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $format    = $request->get('format', 'csv');
 
@@ -109,7 +109,7 @@ class DataController extends Controller
 
     public function exportVendors(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $format    = $request->get('format', 'csv');
 
@@ -132,7 +132,7 @@ class DataController extends Controller
 
     public function dbDump()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $filename  = 'bamc_export_company' . $companyId . '_' . date('Y-m-d_His') . '.sql';
         $tempFile  = storage_path('app/' . $filename);
@@ -170,7 +170,7 @@ class DataController extends Controller
 
     public function downloadTemplate($type)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
 
         $templates = [
             'accounts' => [
@@ -236,7 +236,7 @@ class DataController extends Controller
 
     public function importAccounts(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
 
         $request->validate(['file' => 'required|file|mimes:csv,txt']);
@@ -307,7 +307,7 @@ class DataController extends Controller
 
     public function importJournals(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
 
         $request->validate(['file' => 'required|file|mimes:csv,txt']);
@@ -400,7 +400,7 @@ class DataController extends Controller
         return back()->with('success', "Import complete: {$imported} journal entries imported, {$skipped} skipped (unbalanced).");
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────
+    // -- Helpers ----------------------------------------------------------
 
     private function toCSV(array $rows, string $filename)
     {
@@ -451,7 +451,7 @@ class DataController extends Controller
     }
 public function importCustomers(Request $request)
 {
-    if (!auth()->user()->is_super_admin) abort(403);
+    abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
     $companyId = session('company_id');
 
     $request->validate(['file' => 'required|file|mimes:csv,txt']);
@@ -524,7 +524,7 @@ public function importCustomers(Request $request)
 
     public function importGnuCash(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(\App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
 
         $request->validate(['file' => 'required|file', 'import_up_to' => 'nullable|date', 'import_from' => 'nullable|date']);
@@ -596,7 +596,7 @@ public function importCustomers(Request $request)
 
         // --- Import Accounts ---
         $accountsImported = 0;
-        $guidToId = []; // gnucash guid → our accounts.id
+        $guidToId = []; // gnucash guid ? our accounts.id
 
         $slotsNs = 'http://www.gnucash.org/XML/slot';
 
@@ -617,7 +617,7 @@ public function importCustomers(Request $request)
             return false;
         };
 
-        // First pass: build guid → parent guid and guid → name maps
+        // First pass: build guid ? parent guid and guid ? name maps
         $guidParent = [];
         $guidName   = [];
         foreach ($xpath->query('//gnc:account') as $a) {
@@ -710,7 +710,7 @@ public function importCustomers(Request $request)
         $skippedNoAccount   = 0;
         $skippedNoPeriod    = 0;
         $skippedClosing     = 0;
-        $periodCache        = []; // year (string) → period id
+        $periodCache        = []; // year (string) ? period id
 
         // Collect IDs of Retained Earnings accounts so we can skip GnuCash closing entries
         $retainedIds = DB::table('accounts')

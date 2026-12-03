@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CompanyAccess;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -47,4 +48,13 @@ class User extends Authenticatable
         return 'username';
     }
 
+    public function companyRole(?int $companyId = null): ?string
+    {
+        return CompanyAccess::roleFor($this, $companyId);
+    }
+
+    public function hasCompanyRole(string $minRole, ?int $companyId = null): bool
+    {
+        return CompanyAccess::atLeast($this, $minRole, $companyId);
+    }
 }

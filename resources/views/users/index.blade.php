@@ -28,12 +28,14 @@
                     @csrf
                     <button class="text-xs bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">Approve</button>
                 </form>
+                @superadmin
                 <form method="POST" action="/users/{{ $pu->id }}"
                     onsubmit="return confirm('Reject and delete {{ $pu->full_name }}?')">
                     @csrf
                     @method('DELETE')
                     <button class="text-xs bg-red-500 text-white px-3 py-1 rounded hover:bg-red-700">Reject</button>
                 </form>
+                @endsuperadmin
             </div>
         </div>
         @endforeach
@@ -80,10 +82,12 @@
                     @if($user->is_super_admin)
                         <span class="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">Super Admin</span>
                     @else
+                        @superadmin
                         <form method="POST" action="/users/{{ $user->id }}/make-admin" class="inline">
                             @csrf
                             <button class="text-xs text-gray-400 hover:text-purple-600">Promote</button>
                         </form>
+                        @endsuperadmin
                     @endif
                 </td>
                 <td class="px-4 py-3 text-center">
@@ -109,6 +113,7 @@
                                 <button class="text-xs text-green-600 hover:text-green-800">Activate</button>
                             </form>
                         @endif
+                        @superadmin
                         @if($user->id !== auth()->id())
                             <form method="POST" action="/users/{{ $user->id }}"
                                 onsubmit="return confirm('Delete {{ $user->full_name }}?')">
@@ -117,6 +122,7 @@
                                 <button class="text-xs text-red-500 hover:text-red-700">Delete</button>
                             </form>
                         @endif
+                        @endsuperadmin
                     </div>
                 </td>
             </tr>

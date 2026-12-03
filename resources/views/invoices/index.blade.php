@@ -5,7 +5,9 @@
 @section('content')
 
 <div class="mb-4 flex items-center justify-between">
+    @operate
     <a href="/invoices/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New Invoice</a>
+    @endoperate
 </div>
 
 <!-- Filters -->

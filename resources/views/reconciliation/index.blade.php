@@ -6,18 +6,22 @@
     <div>
         <p class="text-xs text-gray-400 mt-0.5">Match your bank statement to journal entries, period by period.</p>
     </div>
+    @operate
     <a href="/reconciliation/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">
         ➕ New Reconciliation
     </a>
+    @endoperate
 </div>
 
 @if($reconciliations->isEmpty())
 <div class="bg-white rounded-lg border border-gray-200 px-6 py-12 text-center">
     <div class="text-4xl mb-3">🏦</div>
     <p class="text-gray-500 text-sm mb-4">No reconciliations yet. Start by uploading your bank statement CSV.</p>
+    @operate
     <a href="/reconciliation/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">
         Start First Reconciliation
     </a>
+    @endoperate
 </div>
 @else
 <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">

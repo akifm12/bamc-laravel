@@ -17,18 +17,22 @@
                 <p class="text-gray-500 text-sm mt-1">{{ $customer->code }}</p>
             </div>
             <div class="flex gap-2">
+                @operate
                 <a href="/customers/{{ $customer->id }}/edit"
                     class="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded hover:bg-gray-50">
                     ✏️ Edit
                 </a>
+                @endoperate
                 <a href="/customers/{{ $customer->id }}/statement"
                     class="text-sm border border-gray-200 text-gray-600 px-3 py-1.5 rounded hover:bg-gray-50">
                     📄 Statement
                 </a>
+                @operate
                 <a href="/invoices/create?customer_id={{ $customer->id }}"
                     class="text-sm bg-green-700 text-white px-3 py-1.5 rounded hover:bg-green-800">
                     ➕ New Invoice
                 </a>
+                @endoperate
             </div>
         </div>
     </div>

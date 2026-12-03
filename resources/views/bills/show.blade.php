@@ -31,19 +31,12 @@
                 <p class="text-sm text-gray-500">Due: {{ $bill->due_date ?? '-' }}</p>
 
                 <div class="flex gap-2 mt-2">
-                
+                    @operate
 					@if($status === 'draft')
                         <form method="POST" action="/bills/{{ $bill->id }}/approve">
                             @csrf
                             <button class="text-xs bg-green-700 text-white px-3 py-1.5 rounded hover:bg-green-800">
                                 ✅ Approve
-                            </button>
-                        </form>
-                        <form method="POST" action="/bills/{{ $bill->id }}/void">
-                            @csrf
-                            <button onclick="return confirm('Void this bill?')"
-                                class="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700">
-                                🔴 Void
                             </button>
                         </form>
                     @endif
@@ -53,7 +46,9 @@
                             💰 Record Payment
                         </a>
                     @endif
-                    @if(in_array($status, ['approved', 'partial', 'paid']) && auth()->user()->is_super_admin)
+                    @endoperate
+                    @superadmin
+                    @if(in_array($status, ['draft', 'approved', 'partial', 'paid'], true))
                         <form method="POST" action="/bills/{{ $bill->id }}/void">
                             @csrf
                             <button onclick="return confirm('Void this bill? This cannot be undone.')"
@@ -62,7 +57,7 @@
                             </button>
                         </form>
                     @endif
-                
+                    @endsuperadmin
                 </div>
             </div>
         </div>
