@@ -88,16 +88,27 @@
             <a href="/vat" class="nav-link {{ request()->is('vat*') ? 'active' : '' }}">🧾 VAT Returns</a>
             <a href="/ct"  class="nav-link {{ request()->is('ct*')  ? 'active' : '' }}">🏢 Corporate Tax</a>
 
+            @companyadmin
             <p class="text-xs font-bold text-gray-800 uppercase px-2 mt-3 mb-1">Settings</p>
             <a href="/users" class="nav-link {{ request()->is('users*') ? 'active' : '' }}">👥 Users</a>
+            @superadmin
             <a href="/settings/companies" class="nav-link {{ request()->is('settings/companies*') ? 'active' : '' }}">🏢 Companies</a>
+            @endsuperadmin
+            <a href="/settings/company" class="nav-link {{ request()->is('settings/company') || request()->is('settings/company/*') ? 'active' : '' }}">⚙️ Company Settings</a>
             <a href="/settings/fiscal-years" class="nav-link {{ request()->is('settings/fiscal*') ? 'active' : '' }}">📅 Fiscal Years</a>
             <a href="/data" class="nav-link {{ request()->is('data*') ? 'active' : '' }}">🗄️ Data Management</a>
+            @endcompanyadmin
         </nav>
 
         <!-- User + Logout -->
         <div class="px-4 py-3 border-t border-gray-200">
             <p class="text-xs font-medium text-gray-700">{{ auth()->user()->full_name }}</p>
+            @php
+                $navRole = auth()->user()->is_super_admin
+                    ? 'SUPER ADMIN'
+                    : (\App\Support\CompanyAccess::roleFor(auth()->user()) ?? 'NO ROLE');
+            @endphp
+            <p class="text-[10px] uppercase tracking-wide text-gray-400">{{ $navRole }}</p>
             <form method="POST" action="/logout">
                 @csrf
                 <button class="text-xs text-red-500 hover:text-red-700 mt-1">🚪 Logout</button>

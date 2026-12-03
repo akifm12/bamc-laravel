@@ -8,7 +8,9 @@
     <p class="text-sm text-gray-500">{{ count($employees) }} employees</p>
     <div class="flex gap-3">
         <a href="/payroll" class="border border-gray-200 text-gray-600 text-sm px-4 py-2 rounded hover:bg-gray-50">← Payroll</a>
+        @operate
         <a href="/payroll/employees/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New Employee</a>
+        @endoperate
     </div>
 </div>
 

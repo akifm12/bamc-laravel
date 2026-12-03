@@ -35,6 +35,7 @@
                         class="text-xs bg-gray-700 text-white px-3 py-1.5 rounded hover:bg-gray-800">
                         📑 Download PDF
                     </a>
+                    @operate
                		@if($status === 'approved' || $status === 'partial')
     					<form method="POST" action="/invoices/{{ $invoice->id }}/send-email">
        				  		@csrf
@@ -54,22 +55,16 @@
                                 ✅ Approve
                             </button>
                         </form>
-                        @if(auth()->user()->is_super_admin)
-                        <form method="POST" action="/invoices/{{ $invoice->id }}/void">
-                            @csrf
-                            <button onclick="return confirm('Void this invoice?')"
-                                class="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700">
-                                🔴 Void
-                            </button>
-                        </form>
-                        @endif
                     @endif
                     @if($status === 'approved' || $status === 'partial')
                         <a href="/invoices/{{ $invoice->id }}/payment"
                             class="text-xs bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700">
                             💰 Record Payment
                         </a>
-                        @if(auth()->user()->is_super_admin)
+                    @endif
+                    @endoperate
+                    @superadmin
+                    @if(in_array($status, ['draft', 'approved', 'partial'], true))
                         <form method="POST" action="/invoices/{{ $invoice->id }}/void">
                             @csrf
                             <button onclick="return confirm('Void this invoice?')"
@@ -77,8 +72,8 @@
                                 🔴 Void
                             </button>
                         </form>
-                        @endif
                     @endif
+                    @endsuperadmin
                 </div>
 
                 @if($invoice->einvoice_status && strtolower($invoice->einvoice_status) === 'submitted')

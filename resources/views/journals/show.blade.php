@@ -83,6 +83,7 @@
 
     <!-- Actions -->
     <div class="flex gap-3">
+        @operate
         @if($status === 'draft' || auth()->user()->is_super_admin)
             <a href="/journals/{{ $journal->id }}/edit"
                 class="text-sm border border-gray-200 text-gray-600 px-4 py-2 rounded hover:bg-gray-50">
@@ -95,7 +96,9 @@
                 </button>
             </form>
         @endif
-        @if(auth()->user()->is_super_admin && $status !== 'void')
+        @endoperate
+        @superadmin
+        @if($status !== 'void')
             <form method="POST" action="/journals/{{ $journal->id }}/void">
                 @csrf
                 <button type="submit"
@@ -105,6 +108,7 @@
                 </button>
             </form>
         @endif
+        @endsuperadmin
         <a href="/journals" class="text-sm text-gray-500 px-4 py-2 hover:text-gray-700">← Back to Journals</a>
     </div>
 

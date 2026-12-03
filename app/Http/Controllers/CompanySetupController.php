@@ -11,7 +11,7 @@ class CompanySetupController extends Controller
 {
     public function index()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
         $company   = DB::table('companies')->find($companyId);
         $accounts  = DB::table('accounts')
@@ -25,7 +25,7 @@ class CompanySetupController extends Controller
 
     public function update(Request $request, $id)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
 
         $logoPath = DB::table('companies')->where('id', $id)->value('logo_path');
 
@@ -91,7 +91,7 @@ class CompanySetupController extends Controller
 
     public function fetchWafeqAccounts(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
 
         $companyId = session('company_id');
         $company   = DB::table('companies')->find($companyId);
@@ -127,7 +127,7 @@ class CompanySetupController extends Controller
 
     public function testEInvoiceConnection(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
 
         $apiKey   = $request->api_key;
         $provider = $request->provider ?? 'wafeq';
@@ -148,7 +148,7 @@ class CompanySetupController extends Controller
 
     public function fiscalYears()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
         $companyId   = session('company_id');
         $fiscalYears = DB::table('fiscal_years')
             ->where('company_id', $companyId)
@@ -166,7 +166,7 @@ class CompanySetupController extends Controller
 
     public function storeFiscalYear(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
         $companyId = session('company_id');
 
         $request->validate([
@@ -224,7 +224,7 @@ class CompanySetupController extends Controller
 
     public function closeFiscalYear($id)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
         DB::table('fiscal_years')->where('id', $id)->update(['status' => 'CLOSED', 'updated_at' => now()]);
         DB::table('accounting_periods')->where('fiscal_year_id', $id)->update(['status' => 'CLOSED', 'updated_at' => now()]);
         return back()->with('success', 'Fiscal year closed.');
@@ -232,7 +232,7 @@ class CompanySetupController extends Controller
 
     public function reopenFiscalYear($id)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
         DB::table('fiscal_years')->where('id', $id)->update(['status' => 'OPEN', 'updated_at' => now()]);
         DB::table('accounting_periods')->where('fiscal_year_id', $id)->update(['status' => 'OPEN', 'updated_at' => now()]);
         return back()->with('success', 'Fiscal year reopened.');
@@ -240,7 +240,7 @@ class CompanySetupController extends Controller
 
 public function recalculateClosing($id)
 {
-    if (!auth()->user()->is_super_admin) abort(403);
+    abort_unless(auth()->user()->is_super_admin || \App\Support\CompanyAccess::canAdmin(), 403);
 
     $companyId = session('company_id');
 
@@ -383,21 +383,22 @@ foreach (collect($rows)->where('account_type', 'EXPENSE') as $r) {
 
     public function companies()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        // Global company registry remains super-admin only.
+        abort_unless(auth()->user()->is_super_admin, 403);
         $companies = DB::table('companies')->orderBy('name')->get();
         return view('settings.companies', compact('companies'));
     }
 
     public function createCompany()
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin, 403);
         $emirates = ['Abu Dhabi','Dubai','Sharjah','Ajman','Umm Al Quwain','Ras Al Khaimah','Fujairah'];
         return view('settings.create_company', compact('emirates'));
     }
 
     public function storeCompany(Request $request)
     {
-        if (!auth()->user()->is_super_admin) abort(403);
+        abort_unless(auth()->user()->is_super_admin, 403);
 
         $request->validate([
             'name' => 'required|string',

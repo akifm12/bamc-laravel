@@ -60,10 +60,12 @@
             @else
                 @php $periodEnded = now()->toDateString() > $currentPeriod['to']; @endphp
                 @if($periodEnded)
+                    @operate
                     <a href="/vat/create?date_from={{ $currentPeriod['from'] }}&date_to={{ $currentPeriod['to'] }}"
                         class="text-sm text-center bg-green-700 text-white px-4 py-2 rounded hover:bg-green-800">
                         ➕ File Return for This Period
                     </a>
+                    @endoperate
                     <p class="text-xs text-center text-gray-400 mt-1">No return filed yet</p>
                 @else
                     <span class="text-sm text-center bg-gray-100 text-gray-400 px-4 py-2 rounded cursor-not-allowed block">
@@ -110,8 +112,10 @@
         <a href="/vat/{{ $prevReturn->id }}" class="text-xs text-blue-500 hover:text-blue-700">View Return →</a>
     @else
         <span class="text-xs text-red-500 font-medium bg-red-50 px-3 py-1.5 rounded-full">⚠️ No return filed for this period</span>
+        @operate
         <a href="/vat/create?date_from={{ $prevPeriod['from'] }}&date_to={{ $prevPeriod['to'] }}"
             class="text-sm bg-red-700 text-white px-4 py-2 rounded hover:bg-red-800">File Now</a>
+        @endoperate
     @endif
 </div>
 
@@ -154,7 +158,9 @@
 <!-- Historical Quarters -->
 <div class="mb-3 flex items-center justify-between">
     <p class="text-sm text-gray-500">All VAT quarters since registration</p>
+    @operate
     <a href="/vat/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New VAT Return</a>
+    @endoperate
 </div>
 
 <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -307,10 +313,12 @@
                             </button>
                             @endif
                         @elseif($hasActivity)
+                            @operate
                             <a href="/vat/create?date_from={{ $q['from'] }}&date_to={{ $q['to'] }}"
                                 class="text-xs text-white bg-red-600 hover:bg-red-700 px-2 py-0.5 rounded">
                                 File
                             </a>
+                            @endoperate
                         @endif
                     </div>
                 </td>
