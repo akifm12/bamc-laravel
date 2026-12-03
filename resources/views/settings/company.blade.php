@@ -202,12 +202,15 @@
     <!-- Default Accounts -->
     <div class="bg-white rounded-lg border border-gray-200 p-5">
         <h3 class="font-semibold text-gray-700 text-sm mb-4">Default Accounts</h3>
+        <p class="text-xs text-gray-500 mb-3">VAT-registered companies need VAT Output, VAT Input (if recoverable VAT is booked), FTA Payable, and VAT Penalty Expense before VAT submit/pay.</p>
         <div class="grid grid-cols-2 gap-4">
             @foreach([
                 ['default_ar_account_id', 'Default AR Account', 'ASSET'],
                 ['default_ap_account_id', 'Default AP Account', 'LIABILITY'],
                 ['default_vat_output_id', 'VAT Output Account', 'LIABILITY'],
                 ['default_vat_input_id',  'VAT Input Account',  'ASSET'],
+                ['default_fta_payable_id', 'FTA Payable Account', 'LIABILITY'],
+                ['default_vat_penalty_expense_id', 'VAT Penalty Expense', 'EXPENSE'],
                 ['default_retained_earnings_id', 'Retained Earnings', 'EQUITY'],
             ] as [$field, $label, $type])
             <div>
@@ -226,12 +229,12 @@
         </div>
     </div>
 
-    @if(auth()->user()->is_super_admin)
+    @companyadmin
     <!-- E-Invoicing -->
     <div class="bg-white rounded-lg border border-gray-200 p-5" x-data="{ enabled: {{ $company->einvoicing_enabled ? 'true' : 'false' }} }">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-semibold text-gray-700 text-sm">E-Invoicing Integration
-                <span class="ml-2 font-normal text-gray-400">(Super Admin only)</span>
+                <span class="ml-2 font-normal text-gray-400">(Company admin)</span>
             </h3>
             <label class="flex items-center gap-2 cursor-pointer">
                 <span class="text-xs text-gray-500">Enable</span>
@@ -294,7 +297,7 @@
             </div>
         </div>
     </div>
-    @endif
+    @endcompanyadmin
 
     <div class="flex gap-3">
         <button type="submit" class="bg-green-700 text-white text-sm px-5 py-2 rounded hover:bg-green-800">

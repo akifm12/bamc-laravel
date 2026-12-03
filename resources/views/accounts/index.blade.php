@@ -13,7 +13,9 @@ $typeLabels = [
 
 <div class="mb-4 flex items-center justify-between">
     <p class="text-sm text-gray-500">{{ $grouped->flatten()->count() }} accounts across {{ count($grouped) }} types</p>
+    @operate
     <a href="/accounts/create" class="bg-blue-600 text-white text-sm px-4 py-2 rounded hover:bg-blue-700">➕ New Account</a>
+    @endoperate
 </div>
 
 @if(session('success'))
@@ -35,9 +37,11 @@ $typeLabels = [
                 <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">{{ $accounts->count() }}</span>
             </div>
             <div class="flex items-center gap-3">
+                @operate
                 <a href="/accounts/create?account_type={{ $type }}"
                    class="text-xs text-blue-600 hover:text-blue-800"
                    onclick="event.stopPropagation()">+ Add {{ $meta['label'] }} Account</a>
+                @endoperate
                 <span class="text-gray-400 text-xs" id="arrow-{{ $type }}">▼</span>
             </div>
         </div>

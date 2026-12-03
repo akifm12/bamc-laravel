@@ -25,7 +25,9 @@
         <a href="/payroll/run" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">▶ Run Payroll</a>
     </div>
     @else
+    @operate
     <a href="/payroll/directors/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New Payment</a>
+    @endoperate
     @endif
 </div>
 

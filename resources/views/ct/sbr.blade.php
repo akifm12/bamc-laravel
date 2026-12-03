@@ -97,10 +97,12 @@
                     @if($y['ctId'])
                         <a href="/ct/{{ $y['ctId'] }}" class="text-xs text-blue-500 hover:text-blue-700">View Return →</a>
                     @elseif($canElect)
+                        @operate
                         <a href="/ct/create?year={{ $y['year'] }}"
                            class="text-xs bg-green-700 text-white px-2 py-0.5 rounded hover:bg-green-800">
                             Elect SBR
                         </a>
+                        @endoperate
                     @endif
                 </td>
             </tr>

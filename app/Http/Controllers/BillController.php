@@ -220,13 +220,32 @@ class BillController extends Controller
             return redirect("/bills/{$id}")->with('error', 'No accounting period found for this bill date. Please create a fiscal year and periods first.');
         }
 
+        $companyPresets = DB::table('companies')->where('id', $companyId)->first([
+            'default_ap_account_id',
+            'default_vat_input_id',
+            'default_fta_payable_id',
+            'default_vat_penalty_expense_id',
+        ]);
+
         // Resolve AP account - vendor specific or company default
         $apAccountId = $bill->ap_account_id;
         if (!$apAccountId) {
-            $apAccountId = DB::table('accounts')
-                ->where('company_id', $companyId)
-                ->where('is_payable', true)
-                ->value('id');
+            $apAccountId = $companyPresets->default_ap_account_id
+                ?: DB::table('accounts')
+                    ->where('company_id', $companyId)
+                    ->where('is_payable', true)
+                    ->value('id');
+        }
+
+        // FTA penalty bills credit the FTA payable preset (not generic trade AP)
+        $penaltyExpenseId = (int) ($companyPresets->default_vat_penalty_expense_id ?? 0);
+        $isFtaPenaltyBill = $penaltyExpenseId > 0 && $lines->contains(fn ($line) => (int) $line->account_id === $penaltyExpenseId);
+        if ($isFtaPenaltyBill) {
+            $ftaPayableId = (int) ($companyPresets->default_fta_payable_id ?? 0);
+            if (!$ftaPayableId) {
+                return redirect("/bills/{$id}")->with('error', 'Company FTA Payable account is not set. Configure it under Settings → Company before approving FTA penalty bills.');
+            }
+            $apAccountId = $ftaPayableId;
         }
 
         if (!$apAccountId) {
@@ -234,7 +253,7 @@ class BillController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($companyId, $bill, $lines, $period, $id, $apAccountId) {
+            DB::transaction(function () use ($companyId, $bill, $lines, $period, $id, $apAccountId, $companyPresets) {
                 $jeYear   = date('Y', strtotime($bill->bill_date));
                 $count    = DB::table('journal_entries')->where('company_id', $companyId)->whereYear('entry_date', $jeYear)->count() + 1;
                 $jeNumber = 'JE-' . $jeYear . '-' . str_pad($count, 5, '0', STR_PAD_LEFT);
@@ -279,31 +298,26 @@ class BillController extends Controller
                     ]);
                 }
 
-                // DR VAT receivable if applicable
+                // DR VAT receivable if applicable — only when bill has recoverable VAT and input preset is set.
+                // Tenants that leave input VAT at zero (total_vat_amount = 0) skip this path intentionally.
                 if ($bill->total_vat_amount > 0) {
-                    $vatAccount = DB::table('accounts')
-                        ->where('company_id', $companyId)
-                        ->where('account_type', 'ASSET')
-                        ->where(function($q) {
-                            $q->where('name', 'like', '%VAT%')
-                              ->orWhere('name', 'like', '%Tax%');
-                        })
-                        ->first();
-
-                    if ($vatAccount) {
-                        DB::table('journal_lines')->insert([
-                            'journal_entry_id' => $jeId,
-                            'company_id'       => $companyId,
-                            'account_id'       => $vatAccount->id,
-                            'line_number'      => $lineNum++,
-                            'description'      => 'Input VAT',
-                            'debit_amount'     => $bill->total_vat_amount,
-                            'credit_amount'    => 0,
-                            'currency_code'    => 'AED',
-                            'exchange_rate'    => 1.0,
-                            'is_reconciled'    => false,
-                        ]);
+                    $vatInputId = (int) ($companyPresets->default_vat_input_id ?? 0);
+                    if (!$vatInputId) {
+                        throw new \RuntimeException('Company VAT Input account is not set. Configure it under Settings → Company before approving bills with recoverable VAT.');
                     }
+
+                    DB::table('journal_lines')->insert([
+                        'journal_entry_id' => $jeId,
+                        'company_id'       => $companyId,
+                        'account_id'       => $vatInputId,
+                        'line_number'      => $lineNum++,
+                        'description'      => 'Input VAT',
+                        'debit_amount'     => $bill->total_vat_amount,
+                        'credit_amount'    => 0,
+                        'currency_code'    => 'AED',
+                        'exchange_rate'    => 1.0,
+                        'is_reconciled'    => false,
+                    ]);
                 }
 
                 // CR Accounts Payable

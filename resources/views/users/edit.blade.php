@@ -64,6 +64,7 @@
                         class="accent-blue-600">
                     Active
                 </label>
+                @superadmin
                 <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
                     <input type="checkbox" name="is_super_admin" value="1"
                         {{ $user->is_super_admin ? 'checked' : '' }}
@@ -71,6 +72,7 @@
                     Super Admin
                     <span class="text-xs text-gray-400">(access to all companies)</span>
                 </label>
+                @endsuperadmin
             </div>
         </div>
 
@@ -92,10 +94,7 @@
                         <select name="role_{{ $company->id }}"
                             class="border border-gray-200 rounded px-2 py-1 text-xs">
                             @php
-                                $currentRole = DB::table('user_companies')
-                                    ->where('user_id', $user->id)
-                                    ->where('company_id', $company->id)
-                                    ->value('role') ?? 'VIEWER';
+                                $currentRole = $assignedRoles[$company->id] ?? 'VIEWER';
                             @endphp
                            	<option value="VIEWER"      {{ $currentRole == 'VIEWER'      ? 'selected' : '' }}>Viewer</option>
 						   	<option value="ADMIN"       {{ $currentRole == 'ADMIN'       ? 'selected' : '' }}>Admin</option>

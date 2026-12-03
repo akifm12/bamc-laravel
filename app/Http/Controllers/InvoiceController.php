@@ -423,31 +423,25 @@ class InvoiceController extends Controller
                     ]);
                 }
 
-                // CR VAT liability if applicable
+                // CR VAT liability if applicable — company VAT output preset only
                 if ($invoice->total_vat_amount > 0) {
-                    $vatAccount = DB::table('accounts')
-                        ->where('company_id', $companyId)
-                        ->where('account_type', 'LIABILITY')
-                        ->where(function($q) {
-                            $q->where('name', 'like', '%VAT%')
-                              ->orWhere('name', 'like', '%Tax%');
-                        })
-                        ->first();
-
-                    if ($vatAccount) {
-                        DB::table('journal_lines')->insert([
-                            'journal_entry_id' => $jeId,
-                            'company_id'       => $companyId,
-                            'account_id'       => $vatAccount->id,
-                            'line_number'      => $lineNum++,
-                            'description'      => 'Output VAT',
-                            'debit_amount'     => 0,
-                            'credit_amount'    => $invoice->total_vat_amount,
-                            'currency_code'    => 'AED',
-                            'exchange_rate'    => 1.0,
-                            'is_reconciled'    => false,
-                        ]);
+                    $vatOutputId = DB::table('companies')->where('id', $companyId)->value('default_vat_output_id');
+                    if (!$vatOutputId) {
+                        throw new \RuntimeException('Company VAT Output account is not set. Configure it under Settings → Company before approving invoices with VAT.');
                     }
+
+                    DB::table('journal_lines')->insert([
+                        'journal_entry_id' => $jeId,
+                        'company_id'       => $companyId,
+                        'account_id'       => (int) $vatOutputId,
+                        'line_number'      => $lineNum++,
+                        'description'      => 'Output VAT',
+                        'debit_amount'     => 0,
+                        'credit_amount'    => $invoice->total_vat_amount,
+                        'currency_code'    => 'AED',
+                        'exchange_rate'    => 1.0,
+                        'is_reconciled'    => false,
+                    ]);
                 }
 
                 DB::table('invoices')->where('id', $id)->update([

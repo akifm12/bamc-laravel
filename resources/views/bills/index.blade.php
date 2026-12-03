@@ -5,7 +5,9 @@
 @section('content')
 
 <div class="mb-4 flex items-center justify-between">
+    @operate
     <a href="/bills/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New Bill</a>
+    @endoperate
 </div>
 
 <form method="GET" action="/bills" class="bg-white rounded-lg border border-gray-200 p-4 mb-4 flex gap-3 items-end">

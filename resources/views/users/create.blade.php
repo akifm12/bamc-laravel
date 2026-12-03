@@ -45,10 +45,12 @@
             <input type="password" name="password_confirmation" required
                 class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
         </div>
+        @superadmin
         <div class="flex items-center gap-2 mt-4">
             <input type="checkbox" name="is_super_admin" id="is_super_admin" class="rounded">
             <label for="is_super_admin" class="text-sm text-gray-600">Super Admin</label>
         </div>
+        @endsuperadmin
     </div>
 
     <div class="border-t border-gray-100 pt-4 mb-4">

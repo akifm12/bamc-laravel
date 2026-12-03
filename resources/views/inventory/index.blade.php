@@ -7,7 +7,9 @@
 <div class="mb-4 flex items-center justify-between">
     <div class="flex gap-3">
         <a href="/inventory/movements" class="border border-gray-200 text-gray-600 text-sm px-4 py-2 rounded hover:bg-gray-50">📦 Stock Movements</a>
+        @operate
         <a href="/inventory/items/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ New Item</a>
+        @endoperate
     </div>
 </div>
 

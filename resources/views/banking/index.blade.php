@@ -6,7 +6,9 @@
 
 <div class="mb-4 flex items-center justify-between">
     <p class="text-sm text-gray-500">{{ count($accounts) }} bank accounts</p>
+    @operate
     <a href="/banking/create" class="bg-green-700 text-white text-sm px-4 py-2 rounded hover:bg-green-800">➕ Add Bank Account</a>
+    @endoperate
 </div>
 
 <div class="grid grid-cols-3 gap-4">
