@@ -173,13 +173,14 @@ class VATController extends Controller
             $penaltyTotal = max((float) ($vatReturn->penalty_total ?? 0), $penaltyPaid);
             // For filed returns: balance uses the filed amount (box13_net_payable) so the balance
             // tracks exactly what was owed to FTA minus what was paid, regardless of GL adjustments.
-            // For unfiled periods: use live GL computation as the estimate.
-            $filedAmount  = $vatReturn ? (float) $vatReturn->box13_net_payable : null;
+            // For DRAFT returns: use live GL computation so changes to invoices/bills reflect immediately.
+            $isFiled      = $vatReturn && in_array($vatReturn->status ?? '', ['SUBMITTED', 'PAID']);
+            $filedAmount  = $isFiled ? (float) $vatReturn->box13_net_payable : null;
             $balance      = ($filedAmount ?? $netDue) + $penaltyTotal - $amountPaid;
 
             // netDisplay: what to show in the Net Due column.
             // For filed returns show box13 (what was actually submitted to FTA).
-            // For unfiled periods show the GL estimate.
+            // For DRAFT/unfiled periods show the live GL estimate.
             $netDisplay = $filedAmount ?? $netDue;
 
             return array_merge($period, compact(
