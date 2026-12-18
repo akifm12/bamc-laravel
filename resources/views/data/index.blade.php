@@ -157,7 +157,25 @@
                 </form>
             </div>
                     
-            <!-- Import Customers -->
+            
+            <!-- Import Vendors -->
+            <div class="border border-gray-200 rounded-lg p-4">
+                <h4 class="text-sm font-semibold text-gray-700 mb-1">Import Vendors</h4>
+                <p class="text-xs text-gray-400 mb-3">Vendors with duplicate codes will be skipped. AP account matched by name automatically.</p>
+                <form method="POST" action="/data/import/vendors" enctype="multipart/form-data">
+                    @csrf
+                    <div class="mb-3">
+                        <input type="file" name="file" accept=".csv,.txt" required
+                            class="w-full text-xs text-gray-600 border border-gray-200 rounded px-2 py-1.5">
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-orange-700 text-white text-xs px-3 py-2 rounded hover:bg-orange-800">
+                        ⬆ Import Vendors
+                    </button>
+                </form>
+            </div>
+
+			<!-- Import Customers -->
 			<div class="border border-gray-200 rounded-lg p-4">
 				<h4 class="text-sm font-semibold text-gray-700 mb-1">Import Customers</h4>
 				<p class="text-xs text-gray-400 mb-3">Customers with duplicate codes will be skipped. AR account matched by name automatically.</p>

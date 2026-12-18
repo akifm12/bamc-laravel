@@ -198,6 +198,7 @@ Route::middleware(['auth'])->group(function () {
 	Route::get('/settings/companies/create', [CompanySetupController::class, 'createCompany'])->name('settings.companies.create');
 	Route::post('/settings/companies', [CompanySetupController::class, 'storeCompany'])->name('settings.companies.store');
 	Route::post('/data/import/customers', [DataController::class, 'importCustomers'])->name('data.import.customers');
+	Route::post('/data/import/vendors', [DataController::class, 'importVendors'])->name('data.import.vendors');
 
 	Route::get('/reports/ar-ledger', [ReportController::class, 'arLedger'])->name('reports.ar_ledger');
 	Route::get('/reports/vat-ledger', [ReportController::class, 'vatLedger'])->name('reports.vat_ledger');

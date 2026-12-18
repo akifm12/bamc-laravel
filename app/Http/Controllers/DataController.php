@@ -241,12 +241,13 @@ class DataController extends Controller
 
         $request->validate(['file' => 'required|file|mimes:csv,txt']);
 
-        $file     = $request->file('file');
-        $handle   = fopen($file->getPathname(), 'r');
-        $headers  = null;
-        $imported = 0;
-        $skipped  = 0;
-        $errors   = [];
+        $file      = $request->file('file');
+        $handle    = fopen($file->getPathname(), 'r');
+        $headers   = null;
+        $imported  = 0;
+        $skipped   = 0;
+        $errors    = [];
+        $parentMap = []; // code => parent_code for second-pass hierarchy
 
         while (($row = fgetcsv($handle)) !== false) {
             // Skip comment lines
@@ -257,7 +258,19 @@ class DataController extends Controller
                 continue;
             }
 
+            // Pad short rows so array_combine never mismatches (missing trailing empty columns)
+            while (count($row) < count($headers)) {
+                $row[] = '';
+            }
+
             $data = array_combine($headers, array_map('trim', $row));
+
+            // Strip Excel ="..." wrapper (e.g. ="1101" becomes 1101)
+            foreach (['code', 'parent_code'] as $field) {
+                if (isset($data[$field]) && preg_match('/^="(.*)"$/', $data[$field], $m)) {
+                    $data[$field] = $m[1];
+                }
+            }
 
             if (empty($data['code']) || empty($data['name']) || empty($data['account_type'])) {
                 $skipped++;
@@ -282,22 +295,45 @@ class DataController extends Controller
             }
 
             DB::table('accounts')->insert([
-    			'company_id'     => $companyId,
-    			'code'           => $data['code'],
-    			'name'           => $data['name'],
-    			'account_type'   => strtoupper($data['account_type']),
-    			'normal_balance' => in_array(strtoupper($data['account_type']), ['ASSET', 'EXPENSE']) ? 'DEBIT' : 'CREDIT',
-    			'description'    => $data['description'] ?? null,
-                'is_active' 	 => in_array(strtolower($data['is_active'] ?? 'true'), ['true', '1', 'yes']),
-    			'currency_code'  => 'AED',
-    			'created_at'     => now(),
-    			'updated_at'     => now(),
-			]);
+                'company_id'       => $companyId,
+                'code'             => $data['code'],
+                'name'             => $data['name'],
+                'account_type'     => strtoupper($data['account_type']),
+                'account_sub_type' => !empty($data['account_sub_type']) ? $data['account_sub_type'] : null,
+                'normal_balance'   => in_array(strtoupper($data['account_type']), ['ASSET', 'EXPENSE']) ? 'DEBIT' : 'CREDIT',
+                'description'      => !empty($data['description']) ? $data['description'] : null,
+                'is_active'        => in_array(strtolower($data['is_active'] ?? 'true'), ['true', '1', 'yes']),
+                'currency_code'    => !empty($data['currency_code']) ? $data['currency_code'] : 'AED',
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
+
+            if (!empty($data['parent_code'])) {
+                $parentMap[$data['code']] = $data['parent_code'];
+            }
 
             $imported++;
         }
 
         fclose($handle);
+
+        // Second pass: resolve parent_code -> parent_id
+        if ($parentMap) {
+            $codeToId = DB::table('accounts')
+                ->where('company_id', $companyId)
+                ->pluck('id', 'code')
+                ->toArray();
+
+            foreach ($parentMap as $childCode => $parentCode) {
+                if (isset($codeToId[$childCode]) && isset($codeToId[$parentCode])) {
+                    DB::table('accounts')
+                        ->where('id', $codeToId[$childCode])
+                        ->update(['parent_id' => $codeToId[$parentCode]]);
+                } else {
+                    $errors[] = "Parent not found: '{$parentCode}' for account '{$childCode}'";
+                }
+            }
+        }
 
         $msg = "Import complete: {$imported} accounts imported, {$skipped} skipped.";
         if ($errors) $msg .= ' Errors: ' . implode('; ', $errors);
@@ -449,6 +485,97 @@ class DataController extends Controller
             'Content-Disposition' => "attachment; filename={$filename}.xml",
         ]);
     }
+    public function importVendors(Request $request)
+    {
+        if (!auth()->user()->is_super_admin) abort(403);
+        $companyId = session('company_id');
+
+        $request->validate(['file' => 'required|file|mimes:csv,txt']);
+
+        $file     = $request->file('file');
+        $handle   = fopen($file->getPathname(), 'r');
+        $headers  = null;
+        $imported = 0;
+        $skipped  = 0;
+        $errors   = [];
+
+        // Default AP account
+        $defaultAP = DB::table('accounts')
+            ->where('company_id', $companyId)
+            ->where('account_type', 'LIABILITY')
+            ->whereRaw("LOWER(name) LIKE '%accounts payable%'")
+            ->value('id');
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (empty($row[0]) || str_starts_with(trim($row[0]), '#')) continue;
+            if (!$headers) { $headers = array_map('trim', $row); continue; }
+
+            // Pad short rows
+            while (count($row) < count($headers)) {
+                $row[] = '';
+            }
+
+            $data = array_combine($headers, array_map('trim', $row));
+
+            // Strip Excel ="..." wrapper
+            foreach (['code', 'name'] as $field) {
+                if (isset($data[$field]) && preg_match('/^="(.*)"$/', $data[$field], $m)) {
+                    $data[$field] = $m[1];
+                }
+            }
+
+            if (empty($data['name'])) { $skipped++; continue; }
+
+            if (!empty($data['code']) && DB::table('vendors')->where('company_id', $companyId)->where('code', $data['code'])->exists()) {
+                $skipped++;
+                continue;
+            }
+
+            // Find matching AP account by vendor name
+            $apAccount = DB::table('accounts')
+                ->where('company_id', $companyId)
+                ->where('account_type', 'LIABILITY')
+                ->where('name', $data['name'])
+                ->value('id');
+
+            DB::table('vendors')->insert([
+                'company_id'         => $companyId,
+                'code'               => $data['code'] ?? null,
+                'name'               => $data['name'],
+                'name_arabic'        => !empty($data['name_arabic']) ? $data['name_arabic'] : null,
+                'trn'                => !empty($data['trn']) ? $data['trn'] : null,
+                'is_vat_registered'  => !empty($data['trn']),
+                'email'              => !empty($data['email']) ? $data['email'] : null,
+                'phone'              => !empty($data['phone']) ? $data['phone'] : null,
+                'contact_person'     => !empty($data['contact_person']) ? $data['contact_person'] : null,
+                'address_line1'      => !empty($data['address_line1']) ? $data['address_line1'] : null,
+                'city'               => !empty($data['city']) ? $data['city'] : null,
+                'emirate'            => !empty($data['emirate']) ? $data['emirate'] : null,
+                'country'            => !empty($data['country']) ? $data['country'] : 'UAE',
+                'payment_terms_days' => intval($data['payment_terms_days'] ?? 30),
+                'currency_code'      => 'AED',
+                'bank_name'          => !empty($data['bank_name']) ? $data['bank_name'] : null,
+                'iban'               => !empty($data['iban']) ? $data['iban'] : null,
+                'swift_code'         => !empty($data['swift_code']) ? $data['swift_code'] : null,
+                'ap_account_id'      => $apAccount ?? $defaultAP,
+                'is_active'          => true,
+                'is_deleted'         => false,
+                'created_by_id'      => auth()->user()->id,
+                'created_at'         => now(),
+                'updated_at'         => now(),
+            ]);
+
+            $imported++;
+        }
+
+        fclose($handle);
+
+        $msg = "Import complete: {$imported} vendors imported, {$skipped} skipped.";
+        if ($errors) $msg .= ' Errors: ' . implode('; ', $errors);
+
+        return back()->with('success', $msg);
+    }
+
 public function importCustomers(Request $request)
 {
     if (!auth()->user()->is_super_admin) abort(403);
@@ -472,7 +599,12 @@ public function importCustomers(Request $request)
         if (empty($row[0]) || str_starts_with(trim($row[0]), '#')) continue;
         if (!$headers) { $headers = array_map('trim', $row); continue; }
 
+        // Pad short rows and strip Excel =" wrapper
+        while (count($row) < count($headers)) { $row[] = ''; }
         $data = array_combine($headers, array_map('trim', $row));
+        foreach (['code', 'name'] as $_f) {
+            if (isset($data[$_f]) && preg_match('/^="(.*)"$/', $data[$_f], $_m)) $data[$_f] = $_m[1];
+        }
         if (empty($data['name'])) { $skipped++; continue; }
 
         // Check duplicate code
