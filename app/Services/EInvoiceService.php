@@ -209,6 +209,11 @@ class EInvoiceService
             if (!$value) $missing[] = $label;
         }
 
+        // Bank transfer (30) must name the account being paid into (PINT-AE rule ibr-192-ae).
+        if (($invoice->payment_means_code ?: '30') === '30' && !trim((string) $company->bank_iban)) {
+            $missing[] = 'Company bank IBAN (Settings > Company > Banking Details; required for bank-transfer invoices)';
+        }
+
         $supplier = [
             'name'                           => $company->name,
             'schemeId'                       => $sScheme,
