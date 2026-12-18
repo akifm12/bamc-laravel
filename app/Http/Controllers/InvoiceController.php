@@ -494,6 +494,17 @@ class InvoiceController extends Controller
         return redirect("/invoices/{$id}")->with('success', 'E-invoice submission retried.');
     }
 
+    public function refreshEInvoice($id)
+    {
+        $companyId = session('company_id');
+        $invoice   = DB::table('invoices')->where('id', $id)->where('company_id', $companyId)->first();
+        if (!$invoice) abort(404);
+
+        $message = (new EInvoiceService())->refreshAzdanStatus((int) $id, $companyId);
+
+        return redirect("/invoices/{$id}")->with('success', $message);
+    }
+
     public function sendEmail($id)
     {
         $companyId = session('company_id');

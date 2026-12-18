@@ -228,7 +228,7 @@
 
     @if(auth()->user()->is_super_admin)
     <!-- E-Invoicing -->
-    <div class="bg-white rounded-lg border border-gray-200 p-5" x-data="{ enabled: {{ $company->einvoicing_enabled ? 'true' : 'false' }} }">
+    <div class="bg-white rounded-lg border border-gray-200 p-5" x-data="{ enabled: {{ $company->einvoicing_enabled ? 'true' : 'false' }}, provider: '{{ $company->einvoicing_provider ?? 'wafeq' }}' }">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-semibold text-gray-700 text-sm">E-Invoicing Integration
                 <span class="ml-2 font-normal text-gray-400">(Super Admin only)</span>
@@ -245,19 +245,48 @@
         <div x-show="enabled" x-transition class="grid grid-cols-2 gap-4">
             <div>
                 <label class="text-xs text-gray-500 block mb-1">Provider</label>
-                <select name="einvoicing_provider" class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
+                <select name="einvoicing_provider" x-model="provider" class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
                     <option value="wafeq" {{ ($company->einvoicing_provider ?? 'wafeq') === 'wafeq' ? 'selected' : '' }}>Wafeq</option>
+                    <option value="azdan" {{ ($company->einvoicing_provider ?? 'wafeq') === 'azdan' ? 'selected' : '' }}>Azdan (Peppol)</option>
                 </select>
                 <p class="text-xs text-gray-400 mt-1">Additional providers can be added as needed.</p>
             </div>
-            <div>
+
+            <div class="col-span-2 grid grid-cols-2 gap-4" x-show="provider === 'azdan'">
+                <div class="col-span-2 bg-yellow-50 border border-yellow-200 rounded px-3 py-2 text-xs text-yellow-800">
+                    Azdan is pinned to its <strong>test environment</strong> in code. Nothing reaches the live Peppol network or the tax authority from here.
+                </div>
+                <div>
+                    <label class="text-xs text-gray-500 block mb-1">Company Peppol ID <span class="text-gray-400">(scheme:id, e.g. 0235:1000000001)</span></label>
+                    <input type="text" name="peppol_id" value="{{ old('peppol_id', $company->peppol_id ?? '') }}"
+                        placeholder="0235:1000000001"
+                        class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm font-mono">
+                </div>
+                <div>
+                    <label class="text-xs text-gray-500 block mb-1">Licence Registration Authority <span class="text-gray-400">(issued the trade licence)</span></label>
+                    <input type="text" name="legal_reg_authority_name" value="{{ old('legal_reg_authority_name', $company->legal_reg_authority_name ?? '') }}"
+                        placeholder="e.g. Department of Economic Development Dubai"
+                        class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
+                </div>
+                <div class="col-span-2">
+                    <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                        <input type="hidden" name="einvoicing_validate_only" value="0">
+                        <input type="checkbox" name="einvoicing_validate_only" value="1"
+                            {{ ($company->einvoicing_validate_only ?? true) ? 'checked' : '' }}
+                            class="w-4 h-4 text-green-600 border-gray-300 rounded">
+                        Validate only <span class="text-gray-400">- check each invoice against the UAE rules but do not send it. Untick to send to the test network.</span>
+                    </label>
+                </div>
+            </div>
+
+            <div x-show="provider === 'wafeq'">
                 <label class="text-xs text-gray-500 block mb-1">Seller ID <span class="text-gray-400">(optional - Wafeq contact UUID)</span></label>
                 <input type="text" name="einvoicing_seller_id"
                     value="{{ old('einvoicing_seller_id', $company->einvoicing_seller_id) }}"
                     placeholder="Leave blank to use your Wafeq account default"
                     class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
             </div>
-            <div class="col-span-2">
+            <div class="col-span-2" x-show="provider === 'wafeq'">
                 <label class="text-xs text-gray-500 block mb-1">
                     Wafeq Revenue Account Code
                     <span class="text-gray-400">- use the account code from your Wafeq Chart of Accounts (e.g. 411 = Sales)</span>

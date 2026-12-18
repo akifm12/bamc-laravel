@@ -78,6 +78,7 @@ Route::middleware(['auth'])->group(function () {
 	Route::post('/invoices/{id}/approve', [InvoiceController::class, 'approve'])->name('invoices.approve');
 	Route::post('/invoices/{id}/void', [InvoiceController::class, 'void'])->name('invoices.void');
 	Route::post('/invoices/{id}/retry-einvoice', [InvoiceController::class, 'retryEInvoice'])->name('invoices.retry_einvoice');
+	Route::post('/invoices/{id}/refresh-einvoice', [InvoiceController::class, 'refreshEInvoice'])->name('invoices.refresh_einvoice');
 
 // Vendors
 	Route::get('/vendors', [VendorController::class, 'index'])->name('vendors.index');

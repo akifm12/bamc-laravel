@@ -97,6 +97,34 @@
                     @endif
                 </div>
                 @endif
+
+                @if(($company->einvoicing_provider ?? '') === 'azdan' && $company->einvoicing_enabled && $invoice->einvoice_status)
+                <div class="mt-3 flex flex-col items-end gap-1 max-w-md">
+                    @php
+                        $azStatus = strtoupper($invoice->einvoice_status);
+                        $azColor  = $azStatus === 'FAILED' ? 'bg-red-100 text-red-700'
+                                  : ($azStatus === 'SUBMITTED' ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700');
+                    @endphp
+                    <span class="text-xs px-2 py-0.5 rounded-full {{ $azColor }}">Azdan: {{ $azStatus }}</span>
+                    @if($invoice->einvoice_error)
+                        <p class="text-xs text-red-600 text-right break-words">{{ $invoice->einvoice_error }}</p>
+                    @endif
+                    <div class="flex gap-2">
+                        @if($azStatus === 'SUBMITTED')
+                        <form method="POST" action="/invoices/{{ $invoice->id }}/refresh-einvoice">
+                            @csrf
+                            <button class="text-xs border border-gray-200 text-gray-600 px-2 py-1 rounded hover:bg-gray-50">Refresh status</button>
+                        </form>
+                        @endif
+                        @if(in_array($azStatus, ['FAILED', 'VALIDATED'], true))
+                        <form method="POST" action="/invoices/{{ $invoice->id }}/retry-einvoice">
+                            @csrf
+                            <button class="text-xs border border-gray-200 text-gray-600 px-2 py-1 rounded hover:bg-gray-50">{{ $azStatus === 'FAILED' ? 'Retry' : 'Re-validate' }}</button>
+                        </form>
+                        @endif
+                    </div>
+                </div>
+                @endif
             </div>
         </div>
     </div>
@@ -179,7 +207,7 @@
                  alt="E-Invoice QR Code" class="w-24 h-24 border border-gray-100 rounded p-1">
         </div>
         <div>
-            <p class="text-xs text-gray-500">Wafeq ID: <span class="font-mono text-gray-700 text-xs">{{ $invoice->einvoice_uuid }}</span></p>
+            <p class="text-xs text-gray-500">E-Invoice ID: <span class="font-mono text-gray-700 text-xs">{{ $invoice->einvoice_uuid }}</span></p>
             @if($invoice->einvoice_submitted_at)
             <p class="text-xs text-gray-400 mt-1">Submitted: {{ \Carbon\Carbon::parse($invoice->einvoice_submitted_at)->format('d M Y H:i') }}</p>
             @endif

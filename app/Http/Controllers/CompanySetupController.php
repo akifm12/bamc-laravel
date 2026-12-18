@@ -70,9 +70,12 @@ class CompanySetupController extends Controller
             'bank_swift'              => $request->bank_swift,
             'logo_path'               => $logoPath,
             'einvoicing_enabled'             => $request->boolean('einvoicing_enabled'),
-            'einvoicing_provider'            => $request->einvoicing_provider ?: 'wafeq',
+            'einvoicing_provider'            => in_array($request->einvoicing_provider, ['wafeq', 'azdan'], true) ? $request->einvoicing_provider : 'wafeq',
             'einvoicing_seller_id'           => $request->einvoicing_seller_id,
             'einvoicing_revenue_account_id'  => $request->einvoicing_revenue_account_id ?: null,
+            'peppol_id'                      => $request->peppol_id ? trim($request->peppol_id) : null,
+            'legal_reg_authority_name'       => $request->legal_reg_authority_name ?: null,
+            'einvoicing_validate_only'       => $request->boolean('einvoicing_validate_only'),
             'updated_at'              => now(),
         ]);
 
@@ -134,8 +137,8 @@ class CompanySetupController extends Controller
 
         $result = (new EInvoiceService())->testConnection($apiKey, $provider);
 
-        // Also return first 20 accounts so user can find the right account ID
-        if ($result['success']) {
+        // Also return first 20 accounts so user can find the right account ID (Wafeq only)
+        if ($result['success'] && $provider === 'wafeq') {
             $accts = \Illuminate\Support\Facades\Http::withHeaders([
                 'Authorization' => 'Api-Key ' . $apiKey,
             ])->get('https://api.wafeq.com/v1/accounts/', ['limit' => 20]);

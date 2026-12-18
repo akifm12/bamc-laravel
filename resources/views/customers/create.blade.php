@@ -65,6 +65,12 @@
                     <option value="CD"  {{ old('buyer_legal_reg_type') == 'CD'  ? 'selected' : '' }}>CD - Cabinet Decision</option>
                 </select>
             </div>
+            <div class="col-span-2">
+                <label class="text-xs text-gray-500 block mb-1">Peppol ID <span class="text-gray-400">(e-Invoice via Azdan - scheme:id, e.g. 0235:1000000002)</span></label>
+                <input type="text" name="peppol_id" value="{{ old('peppol_id') }}"
+                    placeholder="0235:1000000002"
+                    class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm font-mono">
+            </div>
         </div>
     </div>
 
