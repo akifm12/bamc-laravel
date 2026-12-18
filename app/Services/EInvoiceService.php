@@ -196,12 +196,11 @@ class EInvoiceService
         [$sScheme, $sId] = array_pad(explode(':', $senderPeppol, 2), 2, '');
         [$rScheme, $rId] = array_pad(explode(':', $receiverPeppol, 2), 2, '');
 
-        $sellerTrn = $invoice->supplier_trn ?: $company->trn;
+        // The seller TRN is left out on purpose: Azdan fills in the FTA-verified one, and refuses a mismatch.
         $buyerTrn  = $invoice->customer_trn ?: $invoice->customer_master_trn;
         $regId     = $invoice->seller_legal_reg_id ?: $company->trade_license_no;
         $regType   = $invoice->seller_legal_reg_type ?: $company->seller_legal_reg_type;
         foreach ([
-            'Company TRN'                     => $sellerTrn,
             'Customer TRN'                    => $buyerTrn,
             'Company trade licence number'    => $regId,
             'Company licence type'            => $regType,
@@ -214,7 +213,6 @@ class EInvoiceService
             'name'                           => $company->name,
             'schemeId'                       => $sScheme,
             'peppolId'                       => $sId,
-            'taxId'                          => $sellerTrn,
             'legalRegistrationId'            => $regId,
             'legalRegistrationType'          => $regType,
             'legalRegistrationAuthorityName' => $authority,
@@ -259,7 +257,7 @@ class EInvoiceService
             $docLines[] = [
                 'id'                  => (string) ($l->line_number ?: $i + 1),
                 'quantity'            => rtrim(rtrim($fmt($qty, 4), '0'), '.'),
-                'unitCode'            => $l->unit_of_measure ? strtoupper($l->unit_of_measure) : 'EA',
+                'unitCode'            => $this->azdanUnitCode($l->unit_of_measure),
                 'lineExtensionAmount' => $fmt($lineNet),
                 'price'               => $price,
                 'item'                => ['name' => mb_substr($l->description, 0, 100), 'description' => $l->description],
@@ -288,7 +286,6 @@ class EInvoiceService
         $payload = [
             'invoiceKind'             => 'tax',
             'invoiceNumber'           => $invoice->invoice_number,
-            'uniqueIdentifierNumber'  => \Ramsey\Uuid\Uuid::uuid5(\Ramsey\Uuid\Uuid::NAMESPACE_URL, "bamc:{$company->id}:{$invoice->id}:{$invoice->invoice_number}")->toString(),
             'issueDate'               => substr((string) $invoice->invoice_date, 0, 10),
             'currency'                => 'AED',
             'transactionTypeCode'     => $flags,
@@ -316,6 +313,24 @@ class EInvoiceService
             'receiverPeppolId' => $receiverPeppol,
             'payload'          => $payload,
         ];
+    }
+
+    /** Our free-text units to UN/ECE Rec 20 codes; unknown values pass through for the validator to judge. */
+    private function azdanUnitCode(?string $unit): string
+    {
+        $u = strtoupper(trim((string) $unit));
+
+        return match ($u) {
+            ''                                              => 'EA',
+            'PCE', 'PC', 'PCS', 'PIECE', 'PIECES', 'UNIT', 'NOS', 'NO' => 'H87',
+            'KG', 'KGS'                                     => 'KGM',
+            'G', 'GM', 'GRAM'                               => 'GRM',
+            'L', 'LTR', 'LITRE', 'LITER'                    => 'LTR',
+            'M', 'MTR', 'METER', 'METRE'                    => 'MTR',
+            'HR', 'HRS', 'HOUR', 'HOURS'                    => 'HUR',
+            'MONTH', 'MONTHS'                               => 'MON',
+            default                                         => $u,
+        };
     }
 
     private function azdanAddress(?string $l1, ?string $l2, ?string $city, ?string $postal, ?string $emirate, ?string $country, string $who, array &$missing): array
