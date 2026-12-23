@@ -162,7 +162,11 @@ class InvoiceController extends Controller
         }
 
         // {acronym}-Invoice No. {client_code}_{year}_{company_wide_seq}
-        $acronym    = $customer->acronym ?? 'BAMC';
+        // The acronym is the billed client's own; assign it on their first invoice.
+        if (empty($customer->acronym) || empty($customer->client_number)) {
+            $customer = $this->assignClientCode($customer, $companyId);
+        }
+        $acronym    = $customer->acronym;
         $clientCode = str_pad($customer->client_number ?? 0, 2, '0', STR_PAD_LEFT);
         $companySeq = DB::table('invoices')
             ->where('company_id', $companyId)
@@ -323,6 +327,30 @@ class InvoiceController extends Controller
             ->setPaper('a4');
 
         return $pdf->download("invoice_{$invoice->invoice_number}.pdf");
+    }
+
+    private function assignClientCode(object $customer, $companyId): object
+    {
+        $others = fn() => DB::table('customers')->where('company_id', $companyId)->where('id', '!=', $customer->id);
+
+        $acronym = $customer->acronym;
+        if (empty($acronym)) {
+            $name = preg_replace('/^\s*(mr|mrs|ms|dr)\b\.?/i', '', $customer->name);
+            $words = preg_split('/[^\p{L}\p{N}]+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
+            $base = mb_strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), $words))) ?: 'CL';
+            $acronym = $base;
+            for ($i = 2; $others()->where('acronym', $acronym)->exists(); $i++) {
+                $acronym = $base . $i;
+            }
+        }
+        $number = $customer->client_number ?: ((int) $others()->max('client_number')) + 1;
+
+        DB::table('customers')->where('id', $customer->id)
+            ->update(['acronym' => $acronym, 'client_number' => $number]);
+        $customer->acronym = $acronym;
+        $customer->client_number = $number;
+
+        return $customer;
     }
 
     public function approve($id)
