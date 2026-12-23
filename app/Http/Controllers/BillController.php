@@ -281,14 +281,7 @@ class BillController extends Controller
 
                 // DR VAT receivable if applicable
                 if ($bill->total_vat_amount > 0) {
-                    $vatAccount = DB::table('accounts')
-                        ->where('company_id', $companyId)
-                        ->where('account_type', 'ASSET')
-                        ->where(function($q) {
-                            $q->where('name', 'like', '%VAT%')
-                              ->orWhere('name', 'like', '%Tax%');
-                        })
-                        ->first();
+                    $vatAccount = $this->vatAccount($companyId, 'default_vat_input_id', 'ASSET');
 
                     if ($vatAccount) {
                         DB::table('journal_lines')->insert([

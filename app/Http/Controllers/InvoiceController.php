@@ -453,14 +453,7 @@ class InvoiceController extends Controller
 
                 // CR VAT liability if applicable
                 if ($invoice->total_vat_amount > 0) {
-                    $vatAccount = DB::table('accounts')
-                        ->where('company_id', $companyId)
-                        ->where('account_type', 'LIABILITY')
-                        ->where(function($q) {
-                            $q->where('name', 'like', '%VAT%')
-                              ->orWhere('name', 'like', '%Tax%');
-                        })
-                        ->first();
+                    $vatAccount = $this->vatAccount($companyId, 'default_vat_output_id', 'LIABILITY');
 
                     if ($vatAccount) {
                         DB::table('journal_lines')->insert([
