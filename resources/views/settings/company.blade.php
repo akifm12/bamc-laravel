@@ -248,13 +248,17 @@
                 <select name="einvoicing_provider" x-model="provider" class="w-full border border-gray-200 rounded px-3 py-1.5 text-sm">
                     <option value="wafeq" {{ ($company->einvoicing_provider ?? 'wafeq') === 'wafeq' ? 'selected' : '' }}>Wafeq</option>
                     <option value="azdan" {{ ($company->einvoicing_provider ?? 'wafeq') === 'azdan' ? 'selected' : '' }}>Azdan (Peppol)</option>
+                    <option value="fynamics" {{ ($company->einvoicing_provider ?? 'wafeq') === 'fynamics' ? 'selected' : '' }}>Fynamics</option>
                 </select>
                 <p class="text-xs text-gray-400 mt-1">Additional providers can be added as needed.</p>
             </div>
 
-            <div class="col-span-2 grid grid-cols-2 gap-4" x-show="provider === 'azdan'">
+            <div class="col-span-2 grid grid-cols-2 gap-4" x-show="provider === 'azdan' || provider === 'fynamics'">
                 <div class="col-span-2 bg-yellow-50 border border-yellow-200 rounded px-3 py-2 text-xs text-yellow-800">
-                    Azdan is pinned to its <strong>test environment</strong> in code. Nothing reaches the live Peppol network or the tax authority from here.
+                    <span x-text="provider === 'fynamics' ? 'Fynamics' : 'Azdan'"></span> is pinned to its <strong>test environment</strong> in code. Nothing reaches the live Peppol network or the tax authority from here.
+                </div>
+                <div class="col-span-2 text-xs text-gray-500" x-show="provider === 'fynamics'">
+                    Enter the API key below as <code>clientId:clientSecret</code>.
                 </div>
                 <div>
                     <label class="text-xs text-gray-500 block mb-1">Company Peppol ID <span class="text-gray-400">(scheme:id, e.g. 0235:1000000001)</span></label>

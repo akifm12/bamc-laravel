@@ -521,7 +521,7 @@ class InvoiceController extends Controller
         $invoice   = DB::table('invoices')->where('id', $id)->where('company_id', $companyId)->first();
         if (!$invoice) abort(404);
 
-        $message = (new EInvoiceService())->refreshAzdanStatus((int) $id, $companyId);
+        $message = (new EInvoiceService())->refreshStatus((int) $id, $companyId);
 
         return redirect("/invoices/{$id}")->with('success', $message);
     }

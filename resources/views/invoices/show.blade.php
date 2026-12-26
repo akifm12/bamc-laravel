@@ -98,14 +98,14 @@
                 </div>
                 @endif
 
-                @if(($company->einvoicing_provider ?? '') === 'azdan' && $company->einvoicing_enabled && $invoice->einvoice_status)
+                @if(in_array($company->einvoicing_provider ?? '', ['azdan', 'fynamics'], true) && $company->einvoicing_enabled && $invoice->einvoice_status)
                 <div class="mt-3 flex flex-col items-end gap-1 max-w-md">
                     @php
                         $azStatus = strtoupper($invoice->einvoice_status);
                         $azColor  = $azStatus === 'FAILED' ? 'bg-red-100 text-red-700'
                                   : ($azStatus === 'SUBMITTED' ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700');
                     @endphp
-                    <span class="text-xs px-2 py-0.5 rounded-full {{ $azColor }}">Azdan: {{ $azStatus }}</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full {{ $azColor }}">{{ ucfirst($company->einvoicing_provider) }}: {{ $azStatus }}</span>
                     @if($invoice->einvoice_error)
                         <p class="text-xs text-red-600 text-right break-words">{{ $invoice->einvoice_error }}</p>
                     @endif

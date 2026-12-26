@@ -70,7 +70,7 @@ class CompanySetupController extends Controller
             'bank_swift'              => $request->bank_swift,
             'logo_path'               => $logoPath,
             'einvoicing_enabled'             => $request->boolean('einvoicing_enabled'),
-            'einvoicing_provider'            => in_array($request->einvoicing_provider, ['wafeq', 'azdan'], true) ? $request->einvoicing_provider : 'wafeq',
+            'einvoicing_provider'            => in_array($request->einvoicing_provider, ['wafeq', 'azdan', 'fynamics'], true) ? $request->einvoicing_provider : 'wafeq',
             'einvoicing_seller_id'           => $request->einvoicing_seller_id,
             'einvoicing_revenue_account_id'  => $request->einvoicing_revenue_account_id ?: null,
             'peppol_id'                      => $request->peppol_id ? trim($request->peppol_id) : null,

@@ -34,6 +34,7 @@ class EInvoiceService
         match ($provider) {
             'wafeq'  => $this->submitViaWafeq($invoiceId, $companyId, $company, $apiKey),
             'azdan'  => $this->submitViaAzdan($invoiceId, $company, $apiKey),
+            'fynamics' => (new FynamicsDriver())->submit($invoiceId, $company, $apiKey),
             default  => $this->markFailed($invoiceId, "Unknown provider: {$provider}"),
         };
     }
@@ -127,6 +128,25 @@ class EInvoiceService
         } else {
             $this->markFailed($invoiceId, $this->azdanError($response, 'submit'));
         }
+    }
+
+    /** Poll the company's provider for the delivery status of a submitted invoice. */
+    public function refreshStatus(int $invoiceId, int $companyId): string
+    {
+        $company = DB::table('companies')->find($companyId);
+
+        if (($company->einvoicing_provider ?? '') !== 'fynamics') {
+            return $this->refreshAzdanStatus($invoiceId, $companyId);
+        }
+
+        $invoice = DB::table('invoices')->where('id', $invoiceId)->where('company_id', $companyId)->first();
+        if (!$invoice || !$invoice->einvoice_uuid) {
+            return 'Nothing to refresh: this invoice has not been submitted to Fynamics.';
+        }
+
+        $apiKey = $this->decryptKey($company->einvoicing_api_key);
+
+        return $apiKey ? (new FynamicsDriver())->refresh($invoice, $apiKey) : 'E-invoicing API key not configured.';
     }
 
     /** Poll Azdan for the delivery status of a submitted invoice. Returns a short message for the UI. */
@@ -546,6 +566,10 @@ class EInvoiceService
 
     public function testConnection(string $apiKey, string $provider = 'wafeq'): array
     {
+        if ($provider === 'fynamics') {
+            return (new FynamicsDriver())->testConnection($apiKey);
+        }
+
         if ($provider === 'azdan') {
             try {
                 [$env, $baseUrl] = $this->azdanTarget();

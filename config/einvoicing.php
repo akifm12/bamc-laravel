@@ -12,4 +12,15 @@ return [
             'production' => 'https://peppol.azdanapps.com',
         ],
     ],
+
+    'fynamics' => [
+        // Same two-switch guard as Azdan. Until both are set, only the sandbox is used.
+        'environment'      => env('FYNAMICS_ENVIRONMENT', 'sandbox'),
+        'allow_production' => (bool) env('FYNAMICS_ALLOW_PRODUCTION', false),
+
+        'base_urls' => [
+            'sandbox'    => 'https://sandbox-uae.fynamicstax.com',
+            'production' => 'https://uae.fynamicstax.com',
+        ],
+    ],
 ];
